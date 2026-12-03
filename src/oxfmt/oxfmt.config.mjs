@@ -6,6 +6,9 @@ export default defineConfig({
   printWidth: 80,
   singleQuote: false,
   quoteProps: "preserve",
+  sortPackageJson: false,
+  trailingComma: "all",
+  proseWrap: "always",
   sortImports: {
     groups: [
       "type-import",
@@ -18,6 +21,4 @@ export default defineConfig({
     ],
     newlinesBetween: true,
   },
-  sortPackageJson: false,
-  trailingComma: "all",
 });

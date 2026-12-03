@@ -1,9 +1,16 @@
+import url from "node:url";
 import { defineConfig } from "oxlint";
 
 /** @type {import("oxlint").OxlintConfig} */
 const oxlintConfig = {
   ignorePatterns: [".claude/**"],
-  jsPlugins: [{ name: "regexp", specifier: "eslint-plugin-regexp" }],
+  jsPlugins: [
+    { name: "regexp", specifier: "eslint-plugin-regexp" },
+    {
+      name: "smashercosmo",
+      specifier: url.fileURLToPath(new URL("plugin.mjs", import.meta.url)),
+    },
+  ],
   /**
    * Options can't be provided via shared configuration `options: {
    * reportUnusedDisableDirectives: "error", typeAware: true }`
@@ -17,7 +24,6 @@ const oxlintConfig = {
     "vitest",
     "promise",
     "oxc",
-    "jsdoc",
   ],
   rules: {
     //region ------------- Unicorn rules -------------
@@ -35,7 +41,6 @@ const oxlintConfig = {
     "unicorn/escape-case": "error",
     "unicorn/explicit-length-check": "error",
     "unicorn/explicit-timer-delay": "error",
-    "unicorn/import-style": "error",
     "unicorn/max-nested-calls": "error",
     "unicorn/new-for-builtins": "error",
     "unicorn/no-abusive-eslint-disable": "error",
@@ -192,6 +197,24 @@ const oxlintConfig = {
 
     /** Handled by `typescript/await-thenable` */
     "unicorn/no-unnecessary-await": "off",
+
+    /**
+     * This rule is superseded by the custom
+     * `smashercosmo/node-builtin-default-import` rule, which enforces default
+     * imports from all Node.js built-in modules.
+     */
+    "unicorn/import-style": "off",
+
+    //endregion
+
+    //region ------------- Custom rules -------------
+
+    /**
+     * Replaces the removed `nodeBuiltinModules` option of
+     * `unicorn/import-style`: `import fs from "node:fs"` instead of named or
+     * namespace imports. See `rules/node-builtin-default-import.mjs`.
+     */
+    "smashercosmo/node-builtin-default-import": "error",
 
     //endregion
 
@@ -542,6 +565,7 @@ const oxlintConfig = {
     "typescript/no-unnecessary-type-arguments": "error",
     "typescript/no-unnecessary-type-assertion": "error",
     "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-class-instance-assignment": "error",
     "typescript/no-unsafe-enum-comparison": "error",
     "typescript/no-unsafe-return": "error",
     "typescript/no-unsafe-type-assertion": "error",
@@ -765,7 +789,6 @@ const oxlintConfig = {
     "regexp/confusing-quantifier": "error",
     "regexp/control-character-escape": "error",
     "regexp/grapheme-string-literal": "error",
-    "regexp/hexadecimal-escape": "error",
     "regexp/letter-case": "error",
     "regexp/match-any": "error",
     "regexp/negation": "error",
@@ -841,6 +864,17 @@ const oxlintConfig = {
     "regexp/unicode-escape": "error",
     "regexp/unicode-property": "error",
     "regexp/use-ignore-case": "error",
+
+    //endregion
+
+    //region ------------- Modified regex rules -------------
+
+    /**
+     * Unicode escapes support a much wider range of characters and make it
+     * easier to maintain a consistent convention across ASCII and non-ASCII
+     * characters.
+     */
+    "regexp/hexadecimal-escape": ["error", "never"],
 
     //endregion
 
@@ -1030,47 +1064,52 @@ const oxlintConfig = {
     "promise/valid-params": "off",
 
     //endregion
-
-    //region ------------- JSDoc rules -------------
-
-    "jsdoc/check-access": "error",
-    "jsdoc/check-property-names": "error",
-    "jsdoc/check-tag-names": "error",
-    "jsdoc/empty-tags": "error",
-    "jsdoc/implements-on-classes": "error",
-    "jsdoc/no-blank-blocks": "error",
-    "jsdoc/no-defaults": "error",
-    "jsdoc/require-param": "error",
-    "jsdoc/require-param-description": "error",
-    "jsdoc/require-param-name": "error",
-    "jsdoc/require-property": "error",
-    "jsdoc/require-property-description": "error",
-    "jsdoc/require-property-name": "error",
-    "jsdoc/require-returns": "error",
-    "jsdoc/require-returns-description": "error",
-    "jsdoc/require-throws-description": "error",
-    "jsdoc/require-yields": "error",
-    "jsdoc/require-yields-description": "error",
-
-    //endregion
-
-    //region ------------- Disabled JSDoc rules -------------
-
-    /**
-     * TypeScript already knows the types, so repeating them in JSDoc (`@param
-     * {string} name`) only adds something that can go out of date. In plain JS
-     * files, `checkJs` makes TypeScript read the JSDoc types where they're
-     * written, which is enough.
-     */
-    "jsdoc/require-param-type": "off",
-    "jsdoc/require-property-type": "off",
-    "jsdoc/require-returns-type": "off",
-    "jsdoc/require-throws-type": "off",
-    "jsdoc/require-yields-type": "off",
-
-    //endregion
   },
   overrides: [
+    //region ------------- JS files overrides -------------
+
+    /**
+     * In JS files JSDoc is the only place where types and signatures live, so
+     * it has to be complete. In TS files the code itself carries that
+     * information, so JSDoc rules would only duplicate it.
+     */
+    {
+      files: ["**/*.{js,mjs,cjs,jsx}"],
+      plugins: ["jsdoc"],
+      rules: {
+        //region ------------- JSDoc rules -------------
+
+        "jsdoc/check-access": "error",
+        "jsdoc/check-property-names": "error",
+        "jsdoc/check-tag-names": "error",
+        "jsdoc/empty-tags": "error",
+        "jsdoc/implements-on-classes": "error",
+        "jsdoc/no-blank-blocks": "error",
+        "jsdoc/no-defaults": "error",
+        "jsdoc/require-param": "error",
+        "jsdoc/require-param-description": "error",
+        "jsdoc/require-param-name": "error",
+        "jsdoc/require-param-type": "error",
+        "jsdoc/require-property": "error",
+        "jsdoc/require-property-description": "error",
+        "jsdoc/require-property-name": "error",
+        "jsdoc/require-property-type": "error",
+        "jsdoc/require-returns": "error",
+        "jsdoc/require-returns-description": "error",
+        "jsdoc/require-returns-type": "error",
+        "jsdoc/require-template-description": "error",
+        "jsdoc/require-throws-description": "error",
+        "jsdoc/require-throws-type": "error",
+        "jsdoc/require-yields": "error",
+        "jsdoc/require-yields-description": "error",
+        "jsdoc/require-yields-type": "error",
+
+        //endregion
+      },
+    },
+
+    //endregion
+
     //region ------------- React overrides -------------
 
     {
@@ -1340,7 +1379,6 @@ const oxlintConfig = {
         "vitest/consistent-vitest-vi": "error",
         "vitest/expect-expect": "error",
         "vitest/hoisted-apis-on-top": "error",
-        "vitest/max-expects": "error",
         "vitest/max-nested-describe": "error",
         "vitest/no-alias-methods": "error",
         "vitest/no-commented-out-tests": "error",
@@ -1360,8 +1398,6 @@ const oxlintConfig = {
         "vitest/no-test-prefixes": "error",
         "vitest/no-test-return-statement": "error",
         "vitest/no-unneeded-async-expect-function": "error",
-        "vitest/padding-around-after-all-blocks": "error",
-        "vitest/padding-around-test-blocks": "error",
         "vitest/prefer-called-exactly-once-with": "error",
         "vitest/prefer-called-times": "error",
         "vitest/prefer-called-with": "error",
@@ -1369,7 +1405,6 @@ const oxlintConfig = {
         "vitest/prefer-describe-function-title": "error",
         "vitest/prefer-each": "error",
         "vitest/prefer-equality-matcher": "error",
-        "vitest/prefer-expect-assertions": "error",
         "vitest/prefer-expect-resolves": "error",
         "vitest/prefer-expect-type-of": "error",
         "vitest/prefer-hooks-in-order": "error",
@@ -1422,10 +1457,30 @@ const oxlintConfig = {
          * ```
          */
         "vitest/consistent-test-it": ["error", { fn: "it" }],
+
+        /**
+         * Includes every other `vitest/padding-around-*` rule: hooks,
+         * `describe` and test blocks, and groups of `expect` calls. They aren't
+         * listed, as they would report the same missing blank lines again.
+         */
+        "vitest/padding-around-all": "error",
+
+        /**
+         * `Base` alias is often use to extend `it`. For some reason we also
+         * have to list existing `it` and `it.for` functions.
+         *
+         * Example:
+         *
+         * ```ts
+         * import { it as base } from "vitest";
+         *
+         * export const it = base.extend(...);
+         * ```
+         */
         "vitest/no-standalone-expect": [
           "error",
           {
-            additionalTestBlockFunctions: ["it", "base"],
+            additionalTestBlockFunctions: ["it", "it.for", "base"],
           },
         ],
 
@@ -1463,6 +1518,24 @@ const oxlintConfig = {
 
         /** Hooks are essential for writing tests */
         "vitest/no-hooks": "off",
+
+        /** I think 10 is more reasonable number than 5. */
+        "vitest/max-expects": ["error", { max: 10 }],
+
+        /**
+         * Requiring explicit assertion counts in every test is unnecessarily
+         * restrictive. Assertion-count safeguards are most valuable in tests
+         * where asynchronous code, callbacks, or loops can cause assertions to
+         * be skipped silently.
+         */
+        "vitest/prefer-expect-assertions": [
+          "error",
+          {
+            onlyFunctionsWithAsyncKeyword: true,
+            onlyFunctionsWithExpectInCallback: true,
+            onlyFunctionsWithExpectInLoop: true,
+          },
+        ],
 
         //endregion
 
