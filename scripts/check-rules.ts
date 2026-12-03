@@ -5,7 +5,8 @@
  *
  * - Unconfigured: a rule from an enabled plugin that the config doesn't mention,
  *   usually one added in a new oxlint or plugin release. Enable it, or turn it
- *   off with a comment explaining why.
+ *   off with a comment explaining why. The rules a configured rule includes
+ *   (`ruleGroups`) count as mentioned.
  * - Unknown: a configured rule that no plugin provides. It's a typo, a rule that
  *   was removed or renamed, or a rule written without its plugin prefix.
  */
@@ -34,6 +35,23 @@ type CheckResult = Readonly<{
 /** Every config exported from `package.json` (`./oxlint*`) must be listed here. */
 const configs: Readonly<Record<string, OxlintConfig>> = {
   base: baseConfig,
+};
+
+/**
+ * Rules that include other rules of their plugin. A config that mentions one of
+ * them doesn't have to mention the rules it includes: enabling those as well
+ * would report the same problem twice.
+ */
+const ruleGroups: Readonly<Record<string, readonly string[]>> = {
+  "vitest/padding-around-all": [
+    "vitest/padding-around-after-all-blocks",
+    "vitest/padding-around-after-each-blocks",
+    "vitest/padding-around-before-all-blocks",
+    "vitest/padding-around-before-each-blocks",
+    "vitest/padding-around-describe-blocks",
+    "vitest/padding-around-expect-groups",
+    "vitest/padding-around-test-blocks",
+  ],
 };
 
 /**
@@ -116,6 +134,9 @@ async function checkConfig(
   const configured = new Set(
     sections.flatMap((section) => Object.keys(section.rules ?? {})),
   );
+  const covered = new Set(
+    [...configured].flatMap((rule) => ruleGroups[rule] ?? []),
+  );
   const known = new Set(
     [...oxlintRules, ...jsPluginRules].map(({ rule }) => rule),
   );
@@ -126,7 +147,9 @@ async function checkConfig(
 
   return {
     name,
-    unconfigured: expected.filter((rule) => !configured.has(rule)),
+    unconfigured: expected.filter(
+      (rule) => !configured.has(rule) && !covered.has(rule),
+    ),
     unknown: [...configured].filter((rule) => !known.has(rule)),
   };
 }
